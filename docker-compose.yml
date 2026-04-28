@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: escalafy-postgres
+    environment:
+      POSTGRES_USER: escalafy
+      POSTGRES_PASSWORD: escalafy
+      POSTGRES_DB: escalafy
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U escalafy -d escalafy"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    container_name: escalafy-api
+    ports:
+      - "5000:5000"
+    environment:
+      DATABASE_URL: postgresql://escalafy:escalafy@postgres:5432/escalafy
+      LOG_LEVEL: INFO
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  consumer:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker
+    container_name: escalafy-consumer
+    command: python -m app.workers.consumer
+    environment:
+      DATABASE_URL: postgresql://escalafy:escalafy@postgres:5432/escalafy
+      LOG_LEVEL: INFO
+      BATCH_SIZE: "100"
+      POLL_INTERVAL_SECONDS: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+  aggregator:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker
+    container_name: escalafy-aggregator
+    command: python -m app.workers.aggregator
+    environment:
+      DATABASE_URL: postgresql://escalafy:escalafy@postgres:5432/escalafy
+      LOG_LEVEL: INFO
+      AGGREGATION_INTERVAL_SECONDS: "30"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+volumes:
+  postgres_data:
