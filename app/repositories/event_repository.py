@@ -1,14 +1,15 @@
 from __future__ import annotations
 
+from psycopg import AsyncConnection
+
 from app.domain.models import Event
-from app.infrastructure.database import get_pool
 from app.infrastructure.logging_config import get_logger
 
 logger = get_logger("repositories.event")
 
 
 class EventRepository:
-    async def insert_event(self, event: Event) -> bool:
+    async def insert_event(self, conn: AsyncConnection, event: Event) -> bool:
         query = """
             INSERT INTO events (
                 store_id,
@@ -22,20 +23,19 @@ class EventRepository:
             ON CONFLICT ON CONSTRAINT events_dedup_key DO NOTHING
             RETURNING id
         """
-        async with get_pool().connection() as conn:
-            result = await conn.execute(
-                query,
-                (
-                    event.store_id,
-                    event.session_id,
-                    event.user_ip,
-                    event.event_type,
-                    event.event_object_id,
-                    event.timestamp,
-                ),
-            )
-            row = await result.fetchone()
-            inserted = row is not None
+        result = await conn.execute(
+            query,
+            (
+                event.store_id,
+                event.session_id,
+                event.user_ip,
+                event.event_type,
+                event.event_object_id,
+                event.timestamp,
+            ),
+        )
+        row = await result.fetchone()
+        inserted = row is not None
 
         if inserted:
             logger.info("event inserted", extra={"store_id": event.store_id})
