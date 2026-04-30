@@ -54,17 +54,15 @@ async def ingest_event(payload: EventInput) -> dict[str, object]:
 
 
 @router.post("/events/batch", status_code=status.HTTP_202_ACCEPTED)
-async def ingest_batch(payload: BatchEventsInput) -> dict[str, object]:
-    try:
-        events = [_to_domain_event(item) for item in payload.events]
-        job_ids = await service.accept_batch(events)
-        return {"status": "accepted", "count": len(job_ids), "job_ids": job_ids}
-    except ValueError as exc:
+async def ingest_batch(payload: list[EventInput]) -> dict[str, object]:
+    if len(payload) == 0 or len(payload) > 100:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"error": "invalid_batch", "message": str(exc)},
-        ) from exc
-
+            detail={"error": "invalid_batch_size", "message": "batch size must be 1..100"},
+        )
+    events = [_to_domain_event(item) for item in payload]
+    job_ids = await service.accept_batch(events)
+    return {"status": "accepted", "count": len(job_ids), "job_ids": job_ids}
 
 @router.get("/health")
 async def health() -> dict[str, str]:
