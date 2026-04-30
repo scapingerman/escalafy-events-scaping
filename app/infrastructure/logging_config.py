@@ -13,7 +13,7 @@ import logging
 import sys
 from typing import Final
 
-from pythonjsonlogger.json import JsonFormatter
+from pythonjsonlogger.jsonlogger import JsonFormatter
 
 _LOG_FORMAT: Final[str] = "%(timestamp)s %(level)s %(name)s %(message)s"
 
