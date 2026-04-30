@@ -65,5 +65,22 @@ services:
     restart: unless-stopped
     stop_grace_period: 30s
 
+  identity:
+      build:
+        context: .
+        dockerfile: docker/Dockerfile.worker
+      container_name: escalafy-identity
+      command: python -m app.workers.identity
+      environment:
+        DATABASE_URL: postgresql://escalafy:escalafy@postgres:5432/escalafy
+        LOG_LEVEL: INFO
+        IDENTITY_INTERVAL_SECONDS: "30"
+      depends_on:
+        postgres:
+          condition: service_healthy
+      restart: unless-stopped
+      stop_grace_period: 30s
+
+
 volumes:
   postgres_data:
