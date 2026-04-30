@@ -46,34 +46,38 @@ Five services run together:
 
 ## How to run
 
-```bash
+```powershell
 docker compose up --build
 ```
 
 That's it. Postgres initialises both migrations automatically on first start via `docker-entrypoint-initdb.d`. All five services start and the API is available at `http://localhost:5000`.
 
+> If you have containers from a previous run with the same names, remove them first:
+> ```powershell
+> docker rm -f escalafy-postgres escalafy-consumer escalafy-identity escalafy-aggregator escalafy-api
+> ```
+
 ### Verify it's up
 
-```bash
-curl http://localhost:5000/health
+```powershell
+Invoke-WebRequest -Uri "http://localhost:5000/health" -UseBasicParsing | Select-Object -ExpandProperty Content
 # {"status":"ok"}
 ```
 
 ### Send an event
 
-```bash
-curl -X POST http://localhost:5000/events \
-  -H "Content-Type: application/json" \
-  -d '{"store_id":"s1","event_type":"page_view","session_id":"sess_1",
-       "timestamp":"2026-04-30T10:00:00Z","user_ip":"1.2.3.4","event_object_id":"/home"}'
+```powershell
+Invoke-WebRequest -Uri "http://localhost:5000/events" -Method POST -ContentType "application/json" -UseBasicParsing `
+  -Body '{"store_id":"s1","event_type":"page_view","session_id":"sess_1","timestamp":"2026-04-30T10:00:00Z","user_ip":"1.2.3.4","event_object_id":"/home"}' |
+  Select-Object -ExpandProperty Content
 # {"status":"accepted","job_id":1}
 ```
 
 ### Query the report (after ~60s for workers to process)
 
-```bash
-curl "http://localhost:5000/stores/s1/report?from=2026-04-30&to=2026-04-30"
-curl "http://localhost:5000/conversions/<checkout_id>/journey"
+```powershell
+Invoke-WebRequest -Uri "http://localhost:5000/stores/s1/report?from=2026-04-30&to=2026-04-30" -UseBasicParsing | Select-Object -ExpandProperty Content
+Invoke-WebRequest -Uri "http://localhost:5000/conversions/<checkout_id>/journey" -UseBasicParsing | Select-Object -ExpandProperty Content
 ```
 
 ---
