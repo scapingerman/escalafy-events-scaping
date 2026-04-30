@@ -46,39 +46,61 @@ Five services run together:
 
 ## How to run
 
+**Step 1 — start everything**
+
 ```powershell
 docker compose up --build
 ```
 
-That's it. Postgres initialises both migrations automatically on first start via `docker-entrypoint-initdb.d`. All five services start and the API is available at `http://localhost:5000`.
+Postgres applies both migrations automatically on first start. All five services come up and the API is available at `http://localhost:5000`.
 
-> If you have containers from a previous run with the same names, remove them first:
-> ```powershell
-> docker rm -f escalafy-postgres escalafy-consumer escalafy-identity escalafy-aggregator escalafy-api
-> ```
+If you see a container name conflict from a previous run, clean up first:
 
-### Verify it's up
+```powershell
+docker rm -f escalafy-postgres escalafy-consumer escalafy-identity escalafy-aggregator escalafy-api
+```
+
+**Step 2 — verify the API is up** (run in a second terminal)
 
 ```powershell
 Invoke-WebRequest -Uri "http://localhost:5000/health" -UseBasicParsing | Select-Object -ExpandProperty Content
-# {"status":"ok"}
 ```
 
-### Send an event
+Expected: `{"status":"ok"}`
+
+**Step 3 — send a sequence of events**
 
 ```powershell
-Invoke-WebRequest -Uri "http://localhost:5000/events" -Method POST -ContentType "application/json" -UseBasicParsing `
-  -Body '{"store_id":"s1","event_type":"page_view","session_id":"sess_1","timestamp":"2026-04-30T10:00:00Z","user_ip":"1.2.3.4","event_object_id":"/home"}' |
-  Select-Object -ExpandProperty Content
-# {"status":"accepted","job_id":1}
+Invoke-WebRequest -Uri "http://localhost:5000/events" -Method POST -ContentType "application/json" -Body '{"store_id":"s1","event_type":"page_view","session_id":"sess_a","timestamp":"2026-04-30T10:00:00Z","user_ip":"1.2.3.4","event_object_id":"/home"}' -UseBasicParsing | Select-Object -ExpandProperty Content
+
+Invoke-WebRequest -Uri "http://localhost:5000/events" -Method POST -ContentType "application/json" -Body '{"store_id":"s1","event_type":"checkout_start","session_id":"sess_a","timestamp":"2026-04-30T10:01:00Z","user_ip":"1.2.3.4","event_object_id":"order-001"}' -UseBasicParsing | Select-Object -ExpandProperty Content
+
+Invoke-WebRequest -Uri "http://localhost:5000/events" -Method POST -ContentType "application/json" -Body '{"store_id":"s1","event_type":"checkout_success","session_id":"sess_b","timestamp":"2026-04-30T10:02:00Z","user_ip":"5.6.7.8","event_object_id":"order-001"}' -UseBasicParsing | Select-Object -ExpandProperty Content
 ```
 
-### Query the report (after ~60s for workers to process)
+Each call returns `{"status":"accepted","job_id":<n>}`.
+
+**Step 4 — wait ~60 seconds for workers to process, then query**
+
+```powershell
+Start-Sleep -Seconds 60
+```
+
+Daily report for store `s1`:
 
 ```powershell
 Invoke-WebRequest -Uri "http://localhost:5000/stores/s1/report?from=2026-04-30&to=2026-04-30" -UseBasicParsing | Select-Object -ExpandProperty Content
-Invoke-WebRequest -Uri "http://localhost:5000/conversions/<checkout_id>/journey" -UseBasicParsing | Select-Object -ExpandProperty Content
 ```
+
+Expected: 1 day with `sessions:2`, `page_views:1`, `checkouts_started:1`, `checkouts_completed:1`, `unique_users:1` (both sessions share the same checkout, so they resolve to one user).
+
+Full journey for checkout `order-001`:
+
+```powershell
+Invoke-WebRequest -Uri "http://localhost:5000/conversions/order-001/journey" -UseBasicParsing | Select-Object -ExpandProperty Content
+```
+
+Expected: one user with two sessions (`sess_a` and `sess_b`) and their events in chronological order.
 
 ---
 
