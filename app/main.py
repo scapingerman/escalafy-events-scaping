@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.ingestion import router as ingestion_router
+from app.api.reporting import router as reporting_router
 from app.infrastructure.database import close_pool, open_pool
 from app.infrastructure.logging_config import configure_logging, get_logger
 
@@ -32,3 +33,4 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Escalafy Events API", version="0.1.0", lifespan=lifespan)
 app.include_router(ingestion_router)
+app.include_router(reporting_router)
