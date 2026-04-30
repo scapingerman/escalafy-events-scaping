@@ -7,26 +7,29 @@ Event ingestion and analytics pipeline built with Python 3.13, FastAPI, PostgreS
 ## Architecture overview
 
 ```
-                          ┌─────────────────────────────────────────────────┐
-                          │                  PostgreSQL 16                   │
-                          │                                                   │
-  POST /events ──► API ──►│ event_jobs (queue)                               │
-  POST /events/batch      │                                                   │
-                          │      ▲ consumer drains                            │
-                          │      │                                            │
-                          │ events (raw, deduplicated)                        │
-                          │                                                   │
-                          │      ▲ identity worker reads                      │
-                          │      │                                            │
-                          │ sessions / users / session_users                  │
-                          │                                                   │
-                          │      ▲ aggregator worker reads                    │
-                          │      │                                            │
-                          │ aggregates_daily (pre-computed)                   │
-                          └─────────────────────────────────────────────────┘
-                                        │
-                          GET /stores/{id}/report ◄──┐
-                          GET /conversions/{id}/journey ◄─ API reads
+                       ┌─────────────────────────────────────┐
+                       │           PostgreSQL 16             │
+                       │                                     │
+   client ──POST──►  ┌─┤  event_jobs        (queue)          │
+                  ┌─►│ │       │                             │
+                  │  │ │       │  drained by consumer        │
+                  │  │ │       ▼                             │
+                  │  │ │  events            (raw, deduped)   │
+                ┌─┴─┐│ │       │                             │
+                │API││ │       │  read by identity           │
+                └─┬─┘│ │       ▼                             │
+                  │  │ │  sessions / users / session_users   │
+                  │  │ │       │                             │
+                  │  │ │       │  read by aggregator         │
+                  │  │ │       ▼                             │
+                  └──│ │  aggregates_daily  (pre-computed)   │
+   client ◄──GET───  └─┤                                     │
+                       └─────────────────────────────────────┘
+
+   Workers (separate processes):
+     ─ consumer    : event_jobs ──► events
+     ─ identity    : events     ──► sessions / users / session_users
+     ─ aggregator  : events + session_users  ──► aggregates_daily
 ```
 
 Five services run together:
