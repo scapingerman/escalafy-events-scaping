@@ -1,4 +1,4 @@
-# Escalafy Events — Backend Technical Test
+# Event Ingestion & Analytics Pipeline
 
 Event ingestion and analytics pipeline built with Python 3.13, FastAPI, PostgreSQL 16, and Docker Compose.
 
